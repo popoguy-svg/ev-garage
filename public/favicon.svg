@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="96" y1="64" x2="416" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="200" y1="120" x2="320" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ecfeff"/>
+      <stop offset="100%" stop-color="#a7f3d0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" stroke="url(#accent)" stroke-width="10" stroke-opacity="0.35"/>
+  <path d="M256 76L116 132V244C116 338 176 410 256 440C336 410 396 338 396 244V132L256 76Z" fill="url(#accent)" fill-opacity="0.16" stroke="url(#accent)" stroke-width="20" stroke-linejoin="round"/>
+  <path d="M278 148L184 274H252L232 368L328 240H260L278 148Z" fill="url(#bolt)" stroke="#06b6d4" stroke-width="4" stroke-linejoin="round"/>
+</svg>
