@@ -30,7 +30,7 @@ export function useTheme() {
       document.documentElement.setAttribute('data-theme', resolved);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
-        metaTheme.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#f1f5f9');
+        metaTheme.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#ffffff');
       }
     };
 
