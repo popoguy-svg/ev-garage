@@ -48,3 +48,9 @@ npm run build      # 建置正式版與 PWA Service Worker
 - **儲存層**：Dexie.js（IndexedDB）分離式 `photos` Blob 表
 - **圖表與工具**：Recharts、Lucide React、JSZip、`vite-plugin-pwa`
 - **測試**：Vitest + `fake-indexeddb` + Testing Library
+
+## 文件導覽
+
+- [AI 交接指南（docs/HANDOFF.md）](./docs/HANDOFF.md)：專案背景、已確認設計決策、目前進度、避坑清單與接手 Checklist。
+- [系統架構說明（docs/ARCHITECTURE.md）](./docs/ARCHITECTURE.md)：分層架構圖、目錄職責、IndexedDB Schema、核心演算法與 CI/CD 部署流程。
+
