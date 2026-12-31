@@ -1,33 +1,132 @@
 import { useState } from 'react';
-import { Pencil, Plus, Search, Store, Trash2, Wrench } from 'lucide-react';
+import { Pencil, Plus, Search, ShieldCheck, Store, Trash2, Wrench } from 'lucide-react';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import type { NewAttachmentInput, NewPhotoInput, SaveClaimInput } from '../../db/repository';
 import { MAINTENANCE_CATEGORIES } from '../../domain/evPresets';
-import type { Consumable, MaintenanceLog } from '../../domain/types';
+import type {
+  ClaimsSummary,
+  FlattenedInsuranceClaim,
+  InsuranceSummary,
+} from '../../domain/insurance';
+import type {
+  Consumable,
+  InsuranceClaimRecord,
+  InsuranceCoverageItem,
+  InsurancePolicy,
+  InsurancePolicyType,
+  MaintenanceLog,
+  PhotoRecord,
+  RoadsideQuotaCard,
+  RoadsideUsageRecord,
+} from '../../domain/types';
+import { InsuranceSection } from '../insurance/InsuranceSection';
 import { MaintenanceCharts } from './MaintenanceCharts';
 
 interface MaintenanceTabProps {
+  vehicleId: string;
+  subTab: 'maintenance' | 'insurance';
+  onChangeSubTab: (next: 'maintenance' | 'insurance') => void;
+  insuranceView: 'policies' | 'claims';
+  onChangeInsuranceView: (view: 'policies' | 'claims') => void;
   maintenanceLogs: MaintenanceLog[];
   consumables: Consumable[];
+  insurancePolicies: InsurancePolicy[];
+  insuranceSummary: InsuranceSummary;
+  claimsSummary: ClaimsSummary;
+  photos: PhotoRecord[];
   photoUrls: Record<string, string>;
   onAdd: () => void;
   onEdit: (log: MaintenanceLog) => void;
   onDelete: (id: string) => Promise<void>;
+  onSaveInsurance: (payload: {
+    id?: string;
+    vehicleId: string;
+    policyType: InsurancePolicyType;
+    insurer: string;
+    policyNumber: string;
+    compulsoryPolicyNumber?: string;
+    driverInjuryPolicyNumber?: string;
+    insuredName?: string;
+    proposerName?: string;
+    namedDrivers?: string;
+    claimCoefficient?: string;
+    replacementValue?: string;
+    startDate: string;
+    endDate: string;
+    totalPremium: number;
+    coverages: InsuranceCoverageItem[];
+    specialClauses?: string[];
+    agentName: string;
+    agentPhone: string;
+    claimsPhone: string;
+    roadsidePhone?: string;
+    roadsideInfo?: string;
+    roadsideQuotas?: RoadsideQuotaCard[];
+    claims: InsuranceClaimRecord[];
+    notes: string;
+    keptPhotoIds: string[];
+    newPhotos: NewPhotoInput[];
+    keptPdfIds: string[];
+    newPdfs: NewAttachmentInput[];
+  }) => Promise<void>;
+  onDeleteInsurance: (id: string) => Promise<void>;
+  onAddRoadsideUsage: (
+    policyId: string,
+    quotaId: string,
+    usage: Omit<RoadsideUsageRecord, 'id'>,
+  ) => Promise<void>;
+  onUpdateRoadsideUsage: (
+    policyId: string,
+    quotaId: string,
+    usageId: string,
+    usage: Omit<RoadsideUsageRecord, 'id'>,
+  ) => Promise<void>;
+  onDeleteRoadsideUsage: (
+    policyId: string,
+    quotaId: string,
+    usageId: string,
+  ) => Promise<void>;
+  onSaveClaim: (policyId: string, payload: SaveClaimInput) => Promise<void>;
+  onDeleteClaim: (policyId: string, claimId: string) => Promise<void>;
+  onSyncClaimToMaintenance: (claim: FlattenedInsuranceClaim) => void;
   onPreviewPhotos: (urls: string[], index: number, title: string) => void;
+  onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export function MaintenanceTab({
+  vehicleId,
+  subTab,
+  onChangeSubTab,
+  insuranceView,
+  onChangeInsuranceView,
   maintenanceLogs,
   consumables,
+  insurancePolicies,
+  insuranceSummary,
+  claimsSummary,
+  photos,
   photoUrls,
   onAdd,
   onEdit,
   onDelete,
+  onSaveInsurance,
+  onDeleteInsurance,
+  onAddRoadsideUsage,
+  onUpdateRoadsideUsage,
+  onDeleteRoadsideUsage,
+  onSaveClaim,
+  onDeleteClaim,
+  onSyncClaimToMaintenance,
   onPreviewPhotos,
+  onToast,
 }: MaintenanceTabProps) {
   const [categoryFilter, setCategoryFilter] = useState('全部');
   const [yearFilter, setYearFilter] = useState('全部');
   const [search, setSearch] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const hasInsuranceAlert =
+    insuranceSummary.expiredCount > 0 || insuranceSummary.expiringCount > 0;
 
   const years = Array.from(new Set(maintenanceLogs.map((m) => m.date.slice(0, 4)))).sort((a, b) =>
     b.localeCompare(a),
@@ -52,21 +151,77 @@ export function MaintenanceTab({
 
   return (
     <div className="tab-pane section-stack">
-      <div className="section-header">
-        <div>
-          <h2 className="section-title">
-            <Wrench size={22} className="text-cyan" />
-            <span>保養與維修履歷</span>
-          </h2>
-          <p className="section-subtitle">
-            篩選小計 <strong className="tabular-nums">NT$ {filteredCost.toLocaleString('zh-TW')}</strong>（{filtered.length} 筆）· 編輯或刪除時自動回算耗材健康牆
-          </p>
-        </div>
-        <button type="button" id="btn-add-maint" className="btn btn-primary" onClick={onAdd}>
-          <Plus size={16} />
-          <span>新增保養 / 維修</span>
+      <div className="segmented-tabs" role="tablist" aria-label="保養與保險子分頁">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'maintenance'}
+          className={`segmented-tab ${subTab === 'maintenance' ? 'active' : ''}`}
+          onClick={() => onChangeSubTab('maintenance')}
+        >
+          <Wrench size={15} />
+          <span>保養與維修</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'insurance'}
+          className={`segmented-tab ${subTab === 'insurance' ? 'active' : ''}`}
+          onClick={() => onChangeSubTab('insurance')}
+        >
+          <ShieldCheck size={15} />
+          <span>汽車保險</span>
+          {hasInsuranceAlert && (
+            <span
+              className="subtab-alert-dot"
+              style={{
+                background:
+                  insuranceSummary.expiredCount > 0 ? 'var(--accent-rose)' : 'var(--accent-amber)',
+              }}
+              title={insuranceSummary.expiredCount > 0 ? '有保單已過期' : '有保單即將到期'}
+            />
+          )}
         </button>
       </div>
+
+      {subTab === 'insurance' ? (
+        <InsuranceSection
+          vehicleId={vehicleId}
+          insuranceView={insuranceView}
+          onChangeInsuranceView={onChangeInsuranceView}
+          insurancePolicies={insurancePolicies}
+          insuranceSummary={insuranceSummary}
+          claimsSummary={claimsSummary}
+          photoUrls={photoUrls}
+          photos={photos}
+          onSaveInsurance={onSaveInsurance}
+          onDeleteInsurance={onDeleteInsurance}
+          onAddRoadsideUsage={onAddRoadsideUsage}
+          onUpdateRoadsideUsage={onUpdateRoadsideUsage}
+          onDeleteRoadsideUsage={onDeleteRoadsideUsage}
+          onSaveClaim={onSaveClaim}
+          onDeleteClaim={onDeleteClaim}
+          onSyncClaimToMaintenance={onSyncClaimToMaintenance}
+          onPreviewPhotos={onPreviewPhotos}
+          onToast={onToast}
+        />
+      ) : (
+        <>
+          <div className="section-header">
+            <div>
+              <h2 className="section-title">
+                <Wrench size={22} className="text-cyan" />
+                <span>保養與維修履歷</span>
+              </h2>
+              <p className="section-subtitle">
+                篩選小計 <strong className="tabular-nums">NT$ {filteredCost.toLocaleString('zh-TW')}</strong>（{filtered.length} 筆）· 編輯或刪除時自動回算耗材健康牆
+              </p>
+            </div>
+            <button type="button" id="btn-add-maint" className="btn btn-primary" onClick={onAdd}>
+              <Plus size={16} />
+              <span>新增保養 / 維修</span>
+            </button>
+          </div>
 
       <MaintenanceCharts logs={maintenanceLogs} />
 
@@ -210,6 +365,8 @@ export function MaintenanceTab({
           setDeleteId(null);
         }}
       />
+        </>
+      )}
     </div>
   );
 }

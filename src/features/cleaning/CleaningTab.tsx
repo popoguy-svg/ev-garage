@@ -74,6 +74,7 @@ export function CleaningTab({
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [editingLog, setEditingLog] = useState<CleaningLog | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteTagTarget, setDeleteTagTarget] = useState<string | null>(null);
 
   const customTags = vehicle.customCleaningTags || [];
   const allTags = Array.from(new Set([...DEFAULT_CLEANING_PRESETS, ...customTags]));
@@ -252,7 +253,7 @@ export function CleaningTab({
                       aria-label={`刪除自訂標籤 ${tag}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        removeCustomTag(tag);
+                        setDeleteTagTarget(tag);
                       }}
                     >
                       <X size={12} />
@@ -489,6 +490,18 @@ export function CleaningTab({
         onConfirm={async () => {
           if (deleteId) await onDeleteCleaning(deleteId);
           setDeleteId(null);
+        }}
+      />
+
+      <ConfirmModal
+        open={deleteTagTarget !== null}
+        title={deleteTagTarget ? `刪除自訂標籤「${deleteTagTarget}」？` : '刪除自訂標籤？'}
+        message="僅會從快選標籤列移除，不會影響既有歷史清潔紀錄中的項目文字。"
+        confirmLabel="確認刪除"
+        onCancel={() => setDeleteTagTarget(null)}
+        onConfirm={async () => {
+          if (deleteTagTarget) await removeCustomTag(deleteTagTarget);
+          setDeleteTagTarget(null);
         }}
       />
     </div>

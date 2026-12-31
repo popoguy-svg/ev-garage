@@ -83,11 +83,13 @@ export function dataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string; 
   const base64 = parts[1] || '';
   const mimeMatch = header.match(/data:([^;]+);base64/i);
   const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-  const ext = mimeType.includes('webp')
-    ? 'webp'
-    : mimeType.includes('png')
-      ? 'png'
-      : 'jpg';
+  const ext = mimeType.includes('pdf')
+    ? 'pdf'
+    : mimeType.includes('webp')
+      ? 'webp'
+      : mimeType.includes('png')
+        ? 'png'
+        : 'jpg';
 
   const binary = atob(base64);
   const len = binary.length;

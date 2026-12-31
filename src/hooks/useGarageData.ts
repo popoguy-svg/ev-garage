@@ -3,10 +3,12 @@ import { db } from '../db/database';
 import { computeChargingAnalytics } from '../domain/chargingAnalytics';
 import { evaluateConsumable } from '../domain/consumables';
 import { getTodayStr } from '../domain/dateUtils';
+import { evaluateInsurancePolicies, flattenInsuranceClaims } from '../domain/insurance';
 import type {
   ChargingLog,
   CleaningLog,
   Consumable,
+  InsurancePolicy,
   MaintenanceLog,
   PhotoRecord,
   TireRecord,
@@ -90,6 +92,20 @@ export function useGarageData() {
     [] as MaintenanceLog[],
   );
 
+  const insurancePolicies = useLiveQuery(
+    async (): Promise<InsurancePolicy[]> => {
+      if (!vehicleId) return [];
+      const rows = await db.insurancePolicies.where('vehicleId').equals(vehicleId).toArray();
+      return rows.sort((a, b) => {
+        const cmp = b.endDate.localeCompare(a.endDate);
+        if (cmp !== 0) return cmp;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+    },
+    [vehicleId],
+    [] as InsurancePolicy[],
+  );
+
   const photos = useLiveQuery(
     async (): Promise<PhotoRecord[]> => {
       if (!vehicleId) return [];
@@ -107,7 +123,11 @@ export function useGarageData() {
         .sort((a, b) => b.rawPct - a.rawPct)
     : [];
 
-  const overdueCount = evaluatedConsumables.filter((c) => c.status === 'overdue').length;
+  const insuranceSummary = evaluateInsurancePolicies(insurancePolicies, today);
+  const claimsSummary = flattenInsuranceClaims(insurancePolicies);
+  const insuranceAlertCount = insuranceSummary.expiredCount + insuranceSummary.expiringCount;
+  const overdueConsumablesCount = evaluatedConsumables.filter((c) => c.status === 'overdue').length;
+  const overdueCount = overdueConsumablesCount + insuranceSummary.expiredCount;
   const activeCharging = chargingLogs.find((c) => c.status === 'active') ?? null;
   const chargingAnalytics = computeChargingAnalytics(
     chargingLogs,
@@ -121,6 +141,10 @@ export function useGarageData() {
     consumables,
     evaluatedConsumables,
     overdueCount,
+    insurancePolicies,
+    insuranceSummary,
+    claimsSummary,
+    insuranceAlertCount,
     tireHistory,
     chargingLogs,
     activeCharging,

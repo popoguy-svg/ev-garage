@@ -6,6 +6,7 @@ interface KpiGridProps {
   vehicle: Vehicle;
   totalMaintCost: number;
   totalCleaningCost: number;
+  totalInsuranceCost: number;
   chargingAnalytics: ChargingAnalyticsSummary;
   topConsumable: EvaluatedConsumable | null;
   onJumpToConsumable: (item: EvaluatedConsumable) => void;
@@ -15,11 +16,16 @@ export function KpiGrid({
   vehicle,
   totalMaintCost,
   totalCleaningCost,
+  totalInsuranceCost,
   chargingAnalytics,
   topConsumable,
   onJumpToConsumable,
 }: KpiGridProps) {
-  const totalCareSpend = totalMaintCost + Math.round(chargingAnalytics.totalCost) + totalCleaningCost;
+  const totalCareSpend =
+    totalMaintCost +
+    Math.round(chargingAnalytics.totalCost) +
+    totalCleaningCost +
+    totalInsuranceCost;
 
   const urgentClass =
     topConsumable?.status === 'overdue'
@@ -55,7 +61,8 @@ export function KpiGrid({
         <span className="kpi-foot tabular-nums">
           保養 {totalMaintCost.toLocaleString('zh-TW')} · 電費{' '}
           {Math.round(chargingAnalytics.totalCost).toLocaleString('zh-TW')} · 美容{' '}
-          {totalCleaningCost.toLocaleString('zh-TW')}
+          {totalCleaningCost.toLocaleString('zh-TW')} · 保險{' '}
+          {totalInsuranceCost.toLocaleString('zh-TW')}
         </span>
       </div>
 

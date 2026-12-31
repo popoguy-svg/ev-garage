@@ -37,8 +37,8 @@
    - **耗材健康牆**：支援自訂新增、編輯里程／時間週期與警戒門檻、手動調整基準、停用／刪除，與保養紀錄連動並在新增／編輯／刪除保養後 **同一交易內自動回算**（無紀錄時安全回退至 `baselineKm`/`baselineDate`）。
    - **四輪胎紋與調胎**：互動式 SVG 四輪圖、量測歷史紀錄表、支援三種調胎模式（前後直調／後驅交叉對調／X 型全交叉），調胎同步新增「輪胎」保養紀錄並重置輪胎對調倒數。
    - **清潔美容**：上方 3 張「距離上次天數」追蹤卡片與一鍵組合皆可自訂，自訂標籤支援新增與刪除，紀錄含花費、地點、最多 5 張成果照，支援編輯與標籤／關鍵字篩選。
-   - **保養與維修**：含店家／原廠／DIY 欄位、連動多選耗材重置、最多 5 張工單照片，分類／年份／關鍵字篩選，並附分類圓餅圖與年度長條圖。
-   - **雙向資料主權備份與 PDF 履歷**：匯出完整 v3 `.zip`（`ev_garage_backup_v3.json`＋4 份 UTF-8 BOM CSV＋`images/`）；匯入支援 v3 `.zip` 與向下相容舊版原型 `ev_garage_backup.json`（v2 Base64 轉 Blob），匯入前預覽並可選 **合併新增** 或 **覆蓋還原**；站內 A4 列印／PDF 預覽視窗可勾選章節與照片縮圖。
+   - **保養與維修／汽車保險**：維持 5 分頁架構，於「保養與保險」分頁內提供 `保養與維修` / `汽車保險` 子切換；「汽車保險」再細分 `保單管理` / `出險案件`。保單支援強制險／任意險／合併保單、三組證號（任意／強制／駕傷）、被保險人／要保人／約定駕駛人、賠款係數／重置價值、18 種台灣純電車險種代碼快選（`21`、`48`、`65`、`6U`、`G0`、`0W` 等）、附加條款快選（CB06／CC03 等）、雙 24H 一鍵撥號（道路救援／理賠客服）＋業務員撥號、**多張道路救援額度卡計數器**（剩餘次數進度條、24H 冷卻限制提醒、使用紀錄**新增／編輯／確認刪除**）、**AI Prompt 轉 JSON 智慧匯入**（含自動擷取救援額度卡）、最多 5 張保單照片、最多 3 份離線 PDF 附件、到期前 45 天提醒（僅追蹤強制險與任意險各自最新保單軌道，歷史保單不誤報，過期併入導覽列紅點）、一鍵續保（日期自動 +1 年、清空救援使用次數與卡號）與年度保費長條圖。出險案件支援 5 階段進度追蹤（報案立案→初判→估價維修→理賠核定→已結案）、案件編號、理賠專員一鍵撥號、肇責比例條、進度時間軸、最多 5 張現場／估價單照片與「一鍵同步至維修紀錄」。**全站刪除操作（含清潔自訂標籤、道路救援使用紀錄、含使用紀錄的救援額度卡）皆強制彈出 `ConfirmModal` 二次確認警示**。儀表板保單狀態卡同步顯示進行中案件與救援剩餘次數，累計花費 KPI 計入保費，近 6 個月長條圖預設不含保費並提供「含保費」開關。
+   - **雙向資料主權備份與 PDF 履歷**：匯出完整 v4 `.zip`（`ev_garage_backup_v4.json`＋7 份 UTF-8 BOM CSV 含 `insurance.csv`、`claims.csv`、`roadside.csv`＋`images/`＋`attachments/` PDF）；匯入支援 v4/v3 `.zip`、v4/v3 `.json` 與向下相容舊版原型 `ev_garage_backup.json`（v2 Base64 轉 Blob），匯入前預覽並可選 **合併新增** 或 **覆蓋還原**；站內 A4 列印／PDF 預覽視窗可勾選保險、救援額度、出險明細與照片縮圖。
 
 ---
 
@@ -48,6 +48,7 @@
 | :--- | :--- | :--- |
 | `970e38e` | 完成全專案建置：5 分頁 UI、多車車庫、Dexie IndexedDB、Recharts 圖表、ZIP/JSON 雙向備份、A4 列印預覽、15 項 Vitest 測試與 GitHub Pages 自動部署 | 已完成並通過 CI & 瀏覽器 11 項實測 |
 | `408a440` | 修復 iPhone standalone PWA 頂部導覽列遭動態島／狀態列遮擋且無法點擊問題：補上 `env(safe-area-inset-top / left / right)`、`overflow-x: clip`、`100dvh`、`mobile-web-app-capable`、淺色 `theme-color: #ffffff`，並加入 Workbox `skipWaiting: true`、`clientsClaim: true` | GitHub Actions `build` & `deploy` 皆 `success`；**待使用者於 iPhone 真機滑掉重開確認** |
+| 分支 `add_car_insurance_records` → 合併 `main` | 完整新增汽車保險系統：Dexie v2 `insurancePolicies` 表、18 項純電險種代碼與附加條款快選、雙 24H 一鍵撥號、AI Prompt 轉 JSON 智慧匯入（`insuranceAiImport.ts`）、多張道路救援額度卡計數器（含使用紀錄編輯與 24H 冷卻提醒）、5 階段出險案件追蹤（時間軸、肇責條、現場照片、一鍵同步維修紀錄）、全站刪除確認警示補齊（清潔自訂標籤、救援使用紀錄、含紀錄的救援額度卡）、v4 ZIP 備份（7 份 UTF-8 BOM CSV＋PDF 附件）、A4 列印履歷整合與匿名 n⁷ LR 範例保單 | `typecheck` / `test`（6 檔 27 測項）/ `lint`（0 error）/ `build` 皆通過；準備 commit、push 並 merge 至 `main` |
 
 ---
 
@@ -81,7 +82,7 @@
 ```bash
 npm run dev                                  # 啟動本機開發伺服器
 npm run typecheck                            # tsc --noEmit 型別檢查
-npm test                                     # Vitest 單元與整合測試（4 檔 / 15 測項）
+npm test                                     # Vitest 單元與整合測試（6 檔 / 27 測項）
 npm run lint                                 # oxlint 檢查
 npm run build                                # 建置預設 base '/' 版本
 VITE_BASE_PATH=/ev-garage/ npm run build     # 建置 GitHub Pages 子路徑版本
@@ -92,10 +93,13 @@ npx vite preview --port 4173 --host 127.0.0.1 --strictPort
 
 ## 6. 建議後續待辦與可選優化
 
-- **高優先確認**：請使用者於 iPhone 主畫面將 EV Garage **滑掉重開**（必要時重新從 Safari 加入主畫面），確認 `408a440` 的頂部安全區域修正效果。
+- **高優先確認**：
+  - 合併推送 `main` 後確認 GitHub Actions `Build and Deploy to GitHub Pages` 雙 job 皆 `success`。
+  - 於瀏覽器／iPhone 實測新增的汽車保險模組（AI Prompt 轉 JSON 匯入、PDF 離線附件開新分頁預覽、道路救援額度卡新增／編輯／刪除警示、5 階段出險案件追蹤與同步維修紀錄、桌面／手機 390px 排版與深淺色模式）。
+  - 於 iPhone 主畫面將 EV Garage **滑掉重開**（必要時重新從 Safari 加入主畫面），確認 `408a440` 的頂部安全區域修正效果。
 - **程式碼整理**：移除未使用的 Vite 樣板圖片（`src/assets/hero.png`、`src/assets/react.svg`、`src/assets/vite.svg`）。
-- **打包體積優化（可選）**：目前單一 JS bundle 約 `1.07 MB`（gzip `310 KB`），可於 `vite.config.ts` 透過 `build.rolldownOptions.output.codeSplitting` 拆分 `recharts` 與 `jszip` 消除 chunk > 500 kB 提示。
-- **進階功能候選（可選）**：胎紋磨耗速率與剩餘壽命預估、保養／耗材 `.ics` 行事曆匯出、充電曲線或 AC/DC 佔比統計圖。
+- **打包體積優化（可選）**：目前單一 JS bundle 約 `1.18 MB`（gzip `338 KB`），可於 `vite.config.ts` 透過 `build.rolldownOptions.output.codeSplitting` 拆分 `recharts` 與 `jszip` 消除 chunk > 500 kB 提示。
+- **進階功能候選（可選）**：保單到期 `.ics` 行事曆匯出（方便加入 iPhone 行事曆設提醒）、胎紋磨耗速率與剩餘壽命預估、充電曲線或 AC/DC 佔比統計圖。
 
 ---
 

@@ -7,6 +7,15 @@ import { getTodayStr } from '../../domain/dateUtils';
 import { MAINTENANCE_CATEGORIES } from '../../domain/evPresets';
 import type { Consumable, MaintenanceCategory, MaintenanceLog } from '../../domain/types';
 
+export interface MaintenancePrefillDraft {
+  date: string;
+  category: MaintenanceCategory;
+  title: string;
+  cost: number;
+  shop: string;
+  notes: string;
+}
+
 interface MaintenanceModalProps {
   open: boolean;
   vehicleId: string;
@@ -14,6 +23,7 @@ interface MaintenanceModalProps {
   consumables: Consumable[];
   editingLog: MaintenanceLog | null;
   preselectConsumableId: string | null;
+  prefillDraft?: MaintenancePrefillDraft | null;
   photoUrls: Record<string, string>;
   onClose: () => void;
   onSave: (payload: {
@@ -42,6 +52,7 @@ export function MaintenanceModal({
   consumables,
   editingLog,
   preselectConsumableId,
+  prefillDraft,
   photoUrls,
   onClose,
   onSave,
@@ -74,6 +85,16 @@ export function MaintenanceModal({
       setNotes(editingLog.notes || '');
       setResetIds(new Set(editingLog.resetConsumables || []));
       setKeptPhotoIds([...(editingLog.photoIds || [])]);
+    } else if (prefillDraft) {
+      setDate(prefillDraft.date || getTodayStr());
+      setOdometer(String(currentOdometer));
+      setCategory(prefillDraft.category);
+      setCost(String(prefillDraft.cost));
+      setTitle(prefillDraft.title);
+      setShop(prefillDraft.shop);
+      setNotes(prefillDraft.notes);
+      setResetIds(new Set());
+      setKeptPhotoIds([]);
     } else {
       setDate(getTodayStr());
       setOdometer(String(currentOdometer));
@@ -91,7 +112,7 @@ export function MaintenanceModal({
         setTitle('');
       }
     }
-  }, [open, editingLog, preselectConsumableId, currentOdometer, consumables]);
+  }, [open, editingLog, preselectConsumableId, prefillDraft, currentOdometer, consumables]);
 
   const cleanupStaged = () => {
     stagedPhotos.forEach((s) => URL.revokeObjectURL(s.previewUrl));

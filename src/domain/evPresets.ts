@@ -1,7 +1,9 @@
 import type {
   ChargerType,
+  ClaimCaseStatus,
   CleaningCombo,
   EvPreset,
+  InsurancePolicyType,
   MaintenanceCategory,
   TireEventType,
 } from './types';
@@ -218,3 +220,82 @@ export const TIRE_EVENT_LABELS: Record<TireEventType, string> = {
 };
 
 export const CHARGE_PORTS = ['CCS2', 'CCS1', 'TPC', 'NACS'] as const;
+
+export const TAIWAN_INSURERS: string[] = [
+  '富邦產險',
+  '國泰產險',
+  '新安東京海上',
+  '明台產險',
+  '華南產險',
+  '新光產險',
+  '旺旺友聯',
+  '泰安產險',
+  '兆豐產險',
+  '和泰產險',
+  '南山產物',
+  '第一產險',
+];
+
+export const INSURANCE_POLICY_TYPE_LABELS: Record<InsurancePolicyType, string> = {
+  compulsory: '強制險',
+  voluntary: '任意險',
+  combined: '強制＋任意合併',
+};
+
+export interface CoveragePreset {
+  code: string;
+  name: string;
+  defaultAmount?: string;
+}
+
+export const DEFAULT_COVERAGE_PRESETS: CoveragePreset[] = [
+  { code: '21', name: '強制責任險', defaultAmount: '體傷 20萬 / 死殘 200萬' },
+  { code: '48', name: '強制駕駛人傷害（單一事故）', defaultAmount: '20萬 / 300萬' },
+  { code: '65', name: '乙式車體損失險（純電）' },
+  { code: '66', name: '丙式車體損失險（純電）' },
+  { code: '64', name: '甲式車體損失險（純電）' },
+  { code: '09', name: '車體險全損理賠無折舊' },
+  { code: '6U', name: '電池自燃附加條款（純電）' },
+  { code: '6A', name: '第三人責任險－傷害（純電）', defaultAmount: '300萬 / 3000萬' },
+  { code: '6B', name: '第三人責任險－財損（純電）', defaultAmount: '50萬' },
+  { code: '3P', name: '第三人失能增額附加條款', defaultAmount: '600萬' },
+  { code: '2A', name: '第三人責任險慰問金費用', defaultAmount: '5萬 / 10萬 / 50萬' },
+  { code: '49', name: '第三人附加駕駛人傷害險', defaultAmount: '日額 2000 / 死殘 300萬' },
+  { code: '5B', name: '第三人附加乘客傷害責任險', defaultAmount: '300萬 / 1200萬' },
+  { code: 'G0', name: '第三人超額附加條款（純電）', defaultAmount: '1000萬' },
+  { code: '3Q', name: '律師費用補償附加條款', defaultAmount: '20萬' },
+  { code: '0W', name: '道路救援險附加條款', defaultAmount: '限 3 次 / 每次 2 萬元' },
+  { code: '11', name: '竊盜損失險' },
+  { code: 'EV', name: '充電期間附加條款（純電）' },
+];
+
+export const DEFAULT_SPECIAL_CLAUSE_PRESETS: string[] = [
+  'CB06 新約定駕駛人條款',
+  'CC03 約定月折舊附加條款',
+  '車體許可使用免追償',
+  '指定原廠維修',
+];
+
+export const CLAIM_STATUS_ORDER: ClaimCaseStatus[] = [
+  'reported',
+  'preliminary',
+  'repairing',
+  'approved',
+  'closed',
+];
+
+export const CLAIM_STATUS_LABELS: Record<ClaimCaseStatus, string> = {
+  reported: '報案立案',
+  preliminary: '初判／鑑定',
+  repairing: '估價維修',
+  approved: '理賠核定',
+  closed: '已結案',
+};
+
+export const ROADSIDE_REASON_PRESETS: string[] = [
+  '故障拖吊',
+  '事故拖吊',
+  '12V 接電啟動',
+  '輪胎破胎救援',
+  '急修服務',
+];

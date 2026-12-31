@@ -33,7 +33,7 @@ const DESKTOP_TABS: Array<{ id: TabId; label: string; icon: typeof LayoutDashboa
   { id: 'dashboard', label: '車況儀表板', icon: LayoutDashboard },
   { id: 'charging', label: '充電紀錄', icon: BatteryCharging },
   { id: 'cleaning', label: '清潔美容', icon: Sparkles },
-  { id: 'maintenance', label: '保養與維修', icon: Wrench },
+  { id: 'maintenance', label: '保養與保險', icon: Wrench },
   { id: 'settings', label: '備份與設定', icon: Settings },
 ];
 

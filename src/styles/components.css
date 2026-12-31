@@ -1395,3 +1395,489 @@
   color: #475569;
   background: #f8fafc;
 }
+
+/* ========================================================================= */
+/* INSURANCE & SUB-TABS                                                      */
+/* ========================================================================= */
+
+.segmented-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.segmented-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.segmented-tab:hover {
+  color: var(--text-primary);
+}
+
+.segmented-tab.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.subtab-alert-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.badge-warn {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+.badge-overdue {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+
+.badge-muted {
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  border: 1px solid var(--border-default);
+}
+
+.chip.selected {
+  background: var(--accent-cyan-solid);
+  border-color: var(--accent-cyan-solid);
+  color: var(--text-on-accent);
+}
+
+.insurance-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.insurance-track-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .insurance-track-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.insurance-track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+}
+
+.insurance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.coverage-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.coverage-pill strong {
+  color: var(--text-primary);
+}
+
+.coverage-code {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  background: var(--accent-cyan-soft);
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+}
+
+.insurance-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.insurance-meta-row strong {
+  color: var(--text-primary);
+}
+
+.roadside-box {
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-cyan-soft);
+  border: 1px solid var(--accent-cyan-border);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.roadside-box strong {
+  color: var(--accent-cyan);
+}
+
+.insurance-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+}
+
+.coverage-edit-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .coverage-edit-row {
+    grid-template-columns: 72px 1.3fr 1.1fr 0.9fr 0.75fr auto;
+  }
+}
+
+.claim-edit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+}
+
+.insurance-claims-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warning-bg);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dial-btn {
+  text-decoration: none;
+}
+
+.pdf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  max-width: 240px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pdf-chip a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.pdf-chip a:hover {
+  text-decoration: underline;
+}
+
+.pdf-chip-staged {
+  border-style: dashed;
+}
+
+.pdf-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.pdf-chip-remove:hover {
+  background: rgba(244, 63, 94, 0.28);
+  color: #fff;
+}
+
+/* AI Import Panel */
+.ai-import-box {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-cyan-border);
+  background: var(--accent-cyan-soft);
+  overflow: hidden;
+}
+
+.ai-import-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.ai-import-toggle:hover {
+  background: rgba(6, 182, 212, 0.08);
+}
+
+.ai-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--accent-cyan-border);
+  padding-top: 12px;
+}
+
+.ai-prompt-preview {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.ai-import-feedback {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78125rem;
+  line-height: 1.5;
+}
+
+.ai-import-feedback.success {
+  background: var(--status-good-bg);
+  color: var(--status-good-text);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.ai-import-feedback.error {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+.ai-import-warnings {
+  margin: 4px 0 0 16px;
+  padding: 0;
+  color: var(--status-warning-text);
+}
+
+/* Roadside Quota Counters & Claim Case Tracker */
+.roadside-quotas-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .roadside-quotas-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.roadside-quota-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+}
+
+.insurance-active-claim-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warning-bg);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--text-primary);
+  text-align: left;
+  transition: opacity 0.15s ease;
+}
+
+.insurance-active-claim-bar:hover {
+  opacity: 0.92;
+}
+
+.claim-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+}
+
+.claim-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.claim-step-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.claim-step.done .claim-step-dot {
+  background: var(--status-good);
+}
+
+.claim-step.current .claim-step-dot {
+  background: var(--accent-cyan-solid);
+  box-shadow: 0 0 0 4px var(--accent-cyan-soft);
+  transform: scale(1.1);
+}
+
+.claim-step-label {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.claim-step.done .claim-step-label {
+  color: var(--status-good-text);
+  font-weight: 600;
+}
+
+.claim-step.current .claim-step-label {
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.liability-wrap {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+}
+
+.liability-bar {
+  height: 7px;
+  width: 100%;
+  border-radius: var(--radius-full);
+  background: rgba(16, 185, 129, 0.35);
+  overflow: hidden;
+}
+
+.liability-ours {
+  height: 100%;
+  background: var(--status-warning);
+  border-radius: var(--radius-full);
+  transition: width 0.25s ease;
+}
+
+.timeline-box {
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  padding: 6px 10px;
+}
+
+.timeline-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  padding: 2px 0;
+}
+
+.timeline-list {
+  list-style: none;
+  margin: 8px 0 2px;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timeline-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.timeline-edit-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .timeline-edit-row {
+    grid-template-columns: 140px 124px 1fr auto;
+  }
+}

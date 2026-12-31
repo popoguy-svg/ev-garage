@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -10,19 +11,28 @@ import {
 } from 'recharts';
 import { BarChart3 } from 'lucide-react';
 import { getLastNMonths, getYearMonth } from '../../domain/dateUtils';
-import type { ChargingLog, CleaningLog, MaintenanceLog } from '../../domain/types';
+import type {
+  ChargingLog,
+  CleaningLog,
+  InsurancePolicy,
+  MaintenanceLog,
+} from '../../domain/types';
 
 interface SpendingSummaryChartProps {
   maintenanceLogs: MaintenanceLog[];
   chargingLogs: ChargingLog[];
   cleaningLogs: CleaningLog[];
+  insurancePolicies: InsurancePolicy[];
 }
 
 export function SpendingSummaryChart({
   maintenanceLogs,
   chargingLogs,
   cleaningLogs,
+  insurancePolicies,
 }: SpendingSummaryChartProps) {
+  const [includeInsurance, setIncludeInsurance] = useState(false);
+
   const months = getLastNMonths(6);
   const data = months.map((ym) => {
     const maint = maintenanceLogs
@@ -34,16 +44,22 @@ export function SpendingSummaryChart({
     const clean = cleaningLogs
       .filter((c) => getYearMonth(c.date) === ym)
       .reduce((s, c) => s + (Number(c.cost) || 0), 0);
+    const ins = insurancePolicies
+      .filter((p) => getYearMonth(p.startDate) === ym)
+      .reduce((s, p) => s + (Number(p.totalPremium) || 0), 0);
 
     return {
       month: ym.slice(2).replace('-', '/'),
       保養維修: Math.round(maint),
       充電電費: Math.round(charge),
       清潔美容: Math.round(clean),
+      汽車保險: Math.round(ins),
     };
   });
 
-  const hasData = data.some((d) => d.保養維修 > 0 || d.充電電費 > 0 || d.清潔美容 > 0);
+  const hasData = data.some(
+    (d) => d.保養維修 > 0 || d.充電電費 > 0 || d.清潔美容 > 0 || (includeInsurance && d.汽車保險 > 0),
+  );
 
   return (
     <div className="card">
@@ -52,6 +68,14 @@ export function SpendingSummaryChart({
           <BarChart3 size={17} className="text-cyan" />
           <span>近 6 個月養車花費摘要 (NT$)</span>
         </h2>
+        <label className="checkbox-row text-xs" style={{ color: 'var(--text-secondary)' }}>
+          <input
+            type="checkbox"
+            checked={includeInsurance}
+            onChange={(e) => setIncludeInsurance(e.target.checked)}
+          />
+          <span>含保費</span>
+        </label>
       </div>
       {hasData ? (
         <div className="chart-box-sm">
@@ -82,7 +106,15 @@ export function SpendingSummaryChart({
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Bar dataKey="保養維修" stackId="a" fill="#06b6d4" radius={[0, 0, 0, 0]} />
               <Bar dataKey="充電電費" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
-              <Bar dataKey="清潔美容" stackId="a" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="清潔美容"
+                stackId="a"
+                fill="#f59e0b"
+                radius={includeInsurance ? [0, 0, 0, 0] : [4, 4, 0, 0]}
+              />
+              {includeInsurance && (
+                <Bar dataKey="汽車保險" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+              )}
             </BarChart>
           </ResponsiveContainer>
         </div>

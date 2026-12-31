@@ -10,8 +10,10 @@ interface ImportPreviewModalProps {
 }
 
 const FORMAT_LABELS: Record<InspectedBackup['sourceFormat'], string> = {
-  'v3-zip': 'EV Garage v3 完整備份 ZIP（含照片）',
-  'v3-json': 'EV Garage v3 JSON 備份（不含圖片檔）',
+  'v4-zip': 'EV Garage v4 完整備份 ZIP（含保險、照片與 PDF）',
+  'v4-json': 'EV Garage v4 JSON 備份（不含照片與 PDF 檔）',
+  'v3-zip': 'EV Garage v3 備份 ZIP（自動升級相容）',
+  'v3-json': 'EV Garage v3 JSON 備份（自動升級相容）',
   'v2-legacy-json': '舊版原型 ev_garage_backup.json（自動升級遷移）',
 };
 
@@ -82,8 +84,12 @@ export function ImportPreviewModal({
             <div className="metric-item-value">{inspection.summary.tireCount}</div>
           </div>
           <div>
-            <div className="metric-item-label">照片附件</div>
-            <div className="metric-item-value">{inspection.summary.photosCount} 張</div>
+            <div className="metric-item-label">保險保單</div>
+            <div className="metric-item-value">{inspection.summary.insuranceCount}</div>
+          </div>
+          <div>
+            <div className="metric-item-label">照片 / PDF 附件</div>
+            <div className="metric-item-value">{inspection.summary.photosCount} 份</div>
           </div>
         </div>
 

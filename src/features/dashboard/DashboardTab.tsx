@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import type { ChargingAnalyticsSummary } from '../../domain/chargingAnalytics';
 import type { EvaluatedConsumable } from '../../domain/consumables';
+import type { ClaimsSummary, InsuranceSummary } from '../../domain/insurance';
 import type { TireRotationMode } from '../../domain/tires';
 import type {
   ChargingLog,
   CleaningLog,
   Consumable,
+  InsurancePolicy,
   MaintenanceLog,
   TireDepths,
   TireEventType,
@@ -16,6 +18,7 @@ import type {
 import { ActiveChargingBanner } from './ActiveChargingBanner';
 import { ConsumableModal } from './ConsumableModal';
 import { ConsumablesWall } from './ConsumablesWall';
+import { InsuranceSummaryCard } from './InsuranceSummaryCard';
 import { KpiGrid } from './KpiGrid';
 import { SpendingSummaryChart } from './SpendingSummaryChart';
 import { TireDiagramCard } from './TireDiagramCard';
@@ -31,6 +34,11 @@ interface DashboardTabProps {
   chargingAnalytics: ChargingAnalyticsSummary;
   cleaningLogs: CleaningLog[];
   maintenanceLogs: MaintenanceLog[];
+  insurancePolicies: InsurancePolicy[];
+  insuranceSummary: InsuranceSummary;
+  claimsSummary: ClaimsSummary;
+  onJumpToInsurance: () => void;
+  onJumpToClaims: () => void;
   onCompleteCharging: () => void;
   onSaveConsumable: (
     item: Omit<Consumable, 'id' | 'sortOrder'> & { id?: string; sortOrder?: number },
@@ -64,6 +72,11 @@ export function DashboardTab({
   chargingAnalytics,
   cleaningLogs,
   maintenanceLogs,
+  insurancePolicies,
+  insuranceSummary,
+  claimsSummary,
+  onJumpToInsurance,
+  onJumpToClaims,
   onCompleteCharging,
   onSaveConsumable,
   onDeleteConsumable,
@@ -92,12 +105,20 @@ export function DashboardTab({
         vehicle={vehicle}
         totalMaintCost={totalMaintCost}
         totalCleaningCost={totalCleaningCost}
+        totalInsuranceCost={insuranceSummary.totalPremium}
         chargingAnalytics={chargingAnalytics}
         topConsumable={evaluatedConsumables[0] ?? null}
         onJumpToConsumable={(item) => {
           setEditingCon(item);
           setConModalOpen(true);
         }}
+      />
+
+      <InsuranceSummaryCard
+        summary={insuranceSummary}
+        claimsSummary={claimsSummary}
+        onManage={onJumpToInsurance}
+        onJumpToClaims={onJumpToClaims}
       />
 
       <div className="dashboard-grid">
@@ -131,6 +152,7 @@ export function DashboardTab({
         maintenanceLogs={maintenanceLogs}
         chargingLogs={chargingLogs}
         cleaningLogs={cleaningLogs}
+        insurancePolicies={insurancePolicies}
       />
 
       <ConsumableModal

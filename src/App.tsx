@@ -8,31 +8,44 @@ import { PhotoLightbox } from './components/common/PhotoLightbox';
 import { ToastContainer } from './components/common/ToastContainer';
 import { VehicleModal, type VehicleFormValues } from './components/VehicleModal';
 import {
+  addRoadsideUsage,
   clearAllData,
   createVehicle,
   deleteChargingLog,
   deleteCleaningLog,
   deleteConsumable,
+  deleteInsuranceClaim,
+  deleteInsurancePolicy,
   deleteMaintenanceLog,
+  deleteRoadsideUsage,
   deleteVehicle,
+  linkClaimToMaintenance,
   performTireRotation,
   recordTireMeasurement,
   saveChargingLog,
   saveCleaningLog,
   saveConsumable,
+  saveInsuranceClaim,
+  saveInsurancePolicy,
   saveMaintenanceLog,
   seedDemoVehicle,
   setActiveVehicleId,
   updateOdometer,
+  updateRoadsideUsage,
   updateVehicle,
   updateVehicleCleaningPrefs,
 } from './db/repository';
+import { CLAIM_STATUS_LABELS } from './domain/evPresets';
+import type { FlattenedInsuranceClaim } from './domain/insurance';
 import type { MaintenanceLog, TabId } from './domain/types';
 import { ChargingTab } from './features/charging/ChargingTab';
 import { CompleteChargingModal } from './features/charging/CompleteChargingModal';
 import { CleaningTab } from './features/cleaning/CleaningTab';
 import { DashboardTab } from './features/dashboard/DashboardTab';
-import { MaintenanceModal } from './features/maintenance/MaintenanceModal';
+import {
+  MaintenanceModal,
+  type MaintenancePrefillDraft,
+} from './features/maintenance/MaintenanceModal';
 import { MaintenanceTab } from './features/maintenance/MaintenanceTab';
 import { SettingsTab } from './features/settings/SettingsTab';
 import { useGarageData } from './hooks/useGarageData';
@@ -47,6 +60,8 @@ export default function App() {
   const photoUrls = usePhotoUrls(garage.photos);
 
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [maintSubTab, setMaintSubTab] = useState<'maintenance' | 'insurance'>('maintenance');
+  const [insuranceView, setInsuranceView] = useState<'policies' | 'claims'>('policies');
   const [onboardingBusy, setOnboardingBusy] = useState(false);
 
   // Global modals
@@ -57,6 +72,11 @@ export default function App() {
   const [maintModalOpen, setMaintModalOpen] = useState(false);
   const [editingMaint, setEditingMaint] = useState<MaintenanceLog | null>(null);
   const [preselectConsumableId, setPreselectConsumableId] = useState<string | null>(null);
+  const [maintPrefill, setMaintPrefill] = useState<MaintenancePrefillDraft | null>(null);
+  const [syncClaimTarget, setSyncClaimTarget] = useState<{
+    policyId: string;
+    claimId: string;
+  } | null>(null);
 
   const [lightbox, setLightbox] = useState<{
     open: boolean;
@@ -91,6 +111,47 @@ export default function App() {
   const handleSwitchTab = (tab: TabId) => {
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleJumpToInsurance = () => {
+    setMaintSubTab('insurance');
+    setInsuranceView('policies');
+    setActiveTab('maintenance');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleJumpToClaims = () => {
+    setMaintSubTab('insurance');
+    setInsuranceView('claims');
+    setActiveTab('maintenance');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSyncClaimToMaintenance = (claim: FlattenedInsuranceClaim) => {
+    setEditingMaint(null);
+    setPreselectConsumableId(null);
+    setSyncClaimTarget({ policyId: claim.policyId, claimId: claim.id });
+    setMaintPrefill({
+      date: claim.date,
+      category: '維修',
+      title: `出險維修：${claim.reason}`,
+      cost: claim.selfPaidAmount !== null && claim.selfPaidAmount !== undefined
+        ? claim.selfPaidAmount
+        : claim.claimAmount ?? 0,
+      shop: claim.repairShop || '',
+      notes: [
+        `出險保單：${claim.insurer}${claim.caseNumber ? `（案號 ${claim.caseNumber}）` : ''}`,
+        `案件狀態：${CLAIM_STATUS_LABELS[claim.effectiveStatus]}`,
+        claim.claimAmount ? `保險理賠：NT$ ${claim.claimAmount.toLocaleString('zh-TW')}` : '',
+        claim.ourLiabilityPct !== null && claim.ourLiabilityPct !== undefined
+          ? `我方肇責：${claim.ourLiabilityPct}%`
+          : '',
+        claim.notes || '',
+      ]
+        .filter(Boolean)
+        .join('｜'),
+    });
+    setMaintModalOpen(true);
   };
 
   if (garage.isLoadingVehicles) {
@@ -152,6 +213,11 @@ export default function App() {
               chargingAnalytics={garage.chargingAnalytics}
               cleaningLogs={garage.cleaningLogs}
               maintenanceLogs={garage.maintenanceLogs}
+              insurancePolicies={garage.insurancePolicies}
+              insuranceSummary={garage.insuranceSummary}
+              claimsSummary={garage.claimsSummary}
+              onJumpToInsurance={handleJumpToInsurance}
+              onJumpToClaims={handleJumpToClaims}
               onCompleteCharging={() => setCompleteChgOpen(true)}
               onSaveConsumable={async (item) => {
                 await saveConsumable(item);
@@ -230,24 +296,67 @@ export default function App() {
 
           {activeTab === 'maintenance' && (
             <MaintenanceTab
+              vehicleId={vehicle.id}
+              subTab={maintSubTab}
+              onChangeSubTab={setMaintSubTab}
+              insuranceView={insuranceView}
+              onChangeInsuranceView={setInsuranceView}
               maintenanceLogs={garage.maintenanceLogs}
               consumables={garage.consumables}
+              insurancePolicies={garage.insurancePolicies}
+              insuranceSummary={garage.insuranceSummary}
+              claimsSummary={garage.claimsSummary}
+              photos={garage.photos}
               photoUrls={photoUrls}
               onAdd={() => {
                 setEditingMaint(null);
                 setPreselectConsumableId(null);
+                setMaintPrefill(null);
+                setSyncClaimTarget(null);
                 setMaintModalOpen(true);
               }}
               onEdit={(log) => {
                 setEditingMaint(log);
                 setPreselectConsumableId(null);
+                setMaintPrefill(null);
+                setSyncClaimTarget(null);
                 setMaintModalOpen(true);
               }}
               onDelete={async (id) => {
                 await deleteMaintenanceLog(id);
                 showToast('保養紀錄已刪除並重新回算耗材');
               }}
+              onSaveInsurance={async (payload) => {
+                await saveInsurancePolicy(payload);
+                showToast(payload.id ? '保單紀錄已更新' : '已新增保單紀錄');
+              }}
+              onDeleteInsurance={async (id) => {
+                await deleteInsurancePolicy(id);
+                showToast('保單紀錄與附件已刪除');
+              }}
+              onAddRoadsideUsage={async (policyId, quotaId, usage) => {
+                await addRoadsideUsage(policyId, quotaId, usage);
+                showToast('已記錄道路救援使用 (-1 次)');
+              }}
+              onUpdateRoadsideUsage={async (policyId, quotaId, usageId, usage) => {
+                await updateRoadsideUsage(policyId, quotaId, usageId, usage);
+                showToast('已更新道路救援使用紀錄');
+              }}
+              onDeleteRoadsideUsage={async (policyId, quotaId, usageId) => {
+                await deleteRoadsideUsage(policyId, quotaId, usageId);
+                showToast('已移除該筆救援使用紀錄');
+              }}
+              onSaveClaim={async (policyId, payload) => {
+                await saveInsuranceClaim(policyId, payload);
+                showToast(payload.id ? '出險案件已更新' : '已新增出險追蹤案件');
+              }}
+              onDeleteClaim={async (policyId, claimId) => {
+                await deleteInsuranceClaim(policyId, claimId);
+                showToast('出險案件與附件已刪除');
+              }}
+              onSyncClaimToMaintenance={handleSyncClaimToMaintenance}
               onPreviewPhotos={openLightbox}
+              onToast={showToast}
             />
           )}
 
@@ -260,6 +369,7 @@ export default function App() {
               chargingAnalytics={garage.chargingAnalytics}
               maintenanceLogs={garage.maintenanceLogs}
               cleaningLogs={garage.cleaningLogs}
+              insurancePolicies={garage.insurancePolicies}
               photoUrls={photoUrls}
               themeMode={themeMode}
               onSetThemeMode={setThemeMode}
@@ -328,15 +438,31 @@ export default function App() {
         consumables={garage.consumables}
         editingLog={editingMaint}
         preselectConsumableId={preselectConsumableId}
+        prefillDraft={maintPrefill}
         photoUrls={photoUrls}
-        onClose={() => setMaintModalOpen(false)}
+        onClose={() => {
+          setMaintModalOpen(false);
+          setMaintPrefill(null);
+          setSyncClaimTarget(null);
+        }}
         onSave={async (payload) => {
-          await saveMaintenanceLog(payload);
-          showToast(
-            payload.id
-              ? '保養紀錄已更新並回算耗材'
-              : '保養紀錄已儲存並同步更新耗材健康牆',
-          );
+          const saved = await saveMaintenanceLog(payload);
+          if (syncClaimTarget) {
+            await linkClaimToMaintenance(
+              syncClaimTarget.policyId,
+              syncClaimTarget.claimId,
+              saved.id,
+            );
+            setSyncClaimTarget(null);
+            setMaintPrefill(null);
+            showToast('已同步新增至維修紀錄並標記出險案件');
+          } else {
+            showToast(
+              payload.id
+                ? '保養紀錄已更新並回算耗材'
+                : '保養紀錄已儲存並同步更新耗材健康牆',
+            );
+          }
         }}
         onPreviewPhotos={openLightbox}
         onError={(msg) => showToast(msg, 'error')}

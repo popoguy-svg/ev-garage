@@ -4,6 +4,7 @@ import type {
   ChargingLog,
   CleaningLog,
   Consumable,
+  InsurancePolicy,
   MaintenanceLog,
   PhotoRecord,
   TireRecord,
@@ -17,6 +18,7 @@ export class EvGarageDB extends Dexie {
   chargingLogs!: Table<ChargingLog, string>;
   cleaningLogs!: Table<CleaningLog, string>;
   maintenanceLogs!: Table<MaintenanceLog, string>;
+  insurancePolicies!: Table<InsurancePolicy, string>;
   photos!: Table<PhotoRecord, string>;
   appMeta!: Table<AppMetaRecord, string>;
 
@@ -29,6 +31,17 @@ export class EvGarageDB extends Dexie {
       chargingLogs: '&id, vehicleId, [vehicleId+startTime], status',
       cleaningLogs: '&id, vehicleId, [vehicleId+date]',
       maintenanceLogs: '&id, vehicleId, [vehicleId+date], category',
+      photos: '&id, vehicleId, parentId, createdAt',
+      appMeta: '&key',
+    });
+    this.version(2).stores({
+      vehicles: '&id, createdAt',
+      consumables: '&id, vehicleId, sortOrder',
+      tireHistory: '&id, vehicleId, [vehicleId+date]',
+      chargingLogs: '&id, vehicleId, [vehicleId+startTime], status',
+      cleaningLogs: '&id, vehicleId, [vehicleId+date]',
+      maintenanceLogs: '&id, vehicleId, [vehicleId+date], category',
+      insurancePolicies: '&id, vehicleId, [vehicleId+endDate], policyType',
       photos: '&id, vehicleId, parentId, createdAt',
       appMeta: '&key',
     });

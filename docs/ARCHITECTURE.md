@@ -16,7 +16,7 @@ flowchart TD
     Domain["Pure Domain Engines (無副作用)\ntypes · evPresets · demoData · dateUtils\nconsumables · chargingAnalytics · tires"]
     Repo["Transactional Repository\nsrc/db/repository.ts"]
     Services["Services\nimageService (Canvas WebP/JPEG)\nbackupService (v3 ZIP / UTF-8 BOM CSV / v2 JSON 遷移)"]
-    DB[("IndexedDB (EvGarageDB via Dexie.js)\nvehicles · consumables · tireHistory · chargingLogs\ncleaningLogs · maintenanceLogs · photos (Blob) · appMeta")]
+    DB[("IndexedDB (EvGarageDB v2 via Dexie.js)\nvehicles · consumables · tireHistory · chargingLogs\ncleaningLogs · maintenanceLogs · insurancePolicies · photos (Blob) · appMeta")]
     PWA["Service Worker (vite-plugin-pwa / Workbox)\nskipWaiting · clientsClaim · Offline Precache"]
 
     UI --> Styles
@@ -68,9 +68,13 @@ ev-garage/
     │   ├── chargingAnalytics.ts       # 真實區間電耗、充電損耗、電費、驗證與圖表序列
     │   ├── chargingAnalytics.test.ts
     │   ├── tires.ts                   # 三種調胎座標轉換與胎紋警戒色門檻
-    │   └── tires.test.ts
+    │   ├── tires.test.ts
+    │   ├── insurance.ts               # 保單軌道狀態評估（45天提醒）、續保草稿、年度統計
+    │   ├── insurance.test.ts
+    │   ├── insuranceAiImport.ts       # AI 轉換 Prompt 與 JSON 寬容解析正規化引擎
+    │   └── insuranceAiImport.test.ts
     ├── db/
-    │   ├── database.ts                # Dexie EvGarageDB v1（8 張資料表定義與索引）
+    │   ├── database.ts                # Dexie EvGarageDB v2（9 張資料表定義與索引）
     │   └── repository.ts              # 所有 IndexedDB 交易、級聯刪除、耗材回算與空間統計
     ├── services/
     │   ├── imageService.ts            # Canvas 壓縮（長邊 1600px / WebP 0.8）、DataURL→Blob
@@ -98,8 +102,9 @@ ev-garage/
         ├── dashboard/                 # 分頁 1：車況儀表板
         │   ├── DashboardTab.tsx
         │   ├── ActiveChargingBanner.tsx   # 每 30 秒自動更新已充時長
-        │   ├── KpiGrid.tsx                # 4 張 KPI 卡（里程、總花費拆分、電耗、最優先耗材）
-        │   ├── SpendingSummaryChart.tsx   # 近 6 個月保養／電費／美容堆疊長條圖
+        │   ├── KpiGrid.tsx                # 4 張 KPI 卡（里程、總花費含保險拆分、電耗、最優先耗材）
+        │   ├── InsuranceSummaryCard.tsx   # 強制險／任意險狀態與一鍵理賠撥號卡片
+        │   ├── SpendingSummaryChart.tsx   # 近 6 個月保養／電費／美容（可切換含保費）堆疊長條圖
         │   ├── ConsumablesWall.tsx        # 耗材健康卡片牆
         │   ├── ConsumableModal.tsx        # 調整週期／門檻／基準、增刪耗材、一鍵記保養
         │   ├── TireDiagramCard.tsx        # 互動 SVG 四輪胎紋圖＋可展開歷史表
@@ -114,10 +119,17 @@ ev-garage/
         │   ├── CleaningTab.tsx            # 自訂 3 追蹤卡、組合、可刪自訂標籤、篩選與歷史
         │   ├── CleaningEditModal.tsx      # 編輯清潔紀錄與照片
         │   └── CleaningCustomizeModal.tsx # 自訂 3 追蹤項目與一鍵組合
-        ├── maintenance/               # 分頁 4：保養與維修
-        │   ├── MaintenanceTab.tsx         # 分類／年份／關鍵字篩選與時間軸
+        ├── maintenance/               # 分頁 4：保養與保險
+        │   ├── MaintenanceTab.tsx         # 頂部 Segmented 子切換：保養維修 / 汽車保險
         │   ├── MaintenanceCharts.tsx      # 分類圓餅圖＋年度總支出長條圖
         │   └── MaintenanceModal.tsx       # 新增／編輯＋連動耗材多選＋工單照片
+        ├── insurance/                 # 分頁 4 子分頁：汽車保險與出險案件
+        │   ├── InsuranceSection.tsx       # 保單管理 / 出險案件子切換、救援額度計數器、撥號、照片與 PDF
+        │   ├── InsuranceModal.tsx         # 新增／編輯／續保表單（含 AI Prompt JSON 匯入、救援額度卡）
+        │   ├── InsuranceCharts.tsx        # 年度保費支出長條圖
+        │   ├── RoadsideUsageModal.tsx     # 道路救援使用紀錄新增／編輯＋24H 冷卻限制警告
+        │   ├── ClaimsTrackerView.tsx      # 出險案件追蹤（5 階段進度、肇責條、時間軸、同步維修）
+        │   └── ClaimCaseModal.tsx         # 新增／編輯出險案件（含進度日誌與現場照片）
         └── settings/                  # 分頁 5：備份與設定
             ├── SettingsTab.tsx            # 多車管理、車輛參數、主題切換、備份還原、空間統計
             ├── ImportPreviewModal.tsx     # 備份格式辨識與「合併／覆蓋」預覽確認
@@ -126,9 +138,9 @@ ev-garage/
 
 ---
 
-## 3. IndexedDB 資料模型（`EvGarageDB` v1）
+## 3. IndexedDB 資料模型（`EvGarageDB` v2）
 
-資料庫名稱為 `ev_garage_db`，共 8 張表。所有業務紀錄皆以 `vehicleId` 區隔多車輛資料；圖片二進位內容獨立存於 `photos` 表，避免查詢列表時讀取大型 Blob。
+資料庫名稱為 `ev_garage_db`，共 9 張表。所有業務紀錄皆以 `vehicleId` 區隔多車輛資料；圖片與 PDF 附件二進位內容獨立存於 `photos` 表，避免查詢列表時讀取大型 Blob。
 
 | 資料表 | 主鍵與索引 | 關鍵欄位 | 關聯與刪除規則 |
 | :--- | :--- | :--- | :--- |
@@ -138,7 +150,8 @@ ev-garage/
 | `chargingLogs` | `&id, vehicleId, [vehicleId+startTime], status` | `vehicleId`, `status` (`active`/`completed`), `startTime`, `endTime`, `startSoc`, `endSoc`, `odometer`, `chargerType`, `stationName`, `billedKwh`, `cost`, `isSegmentReset`, `notes` | 寫入時若 `odometer > vehicle.odometer` 會自動同步更新車輛里程 |
 | `cleaningLogs` | `&id, vehicleId, [vehicleId+date]` | `vehicleId`, `date`, `odometer`, `items` (`string[]`), `cost`, `location`, `notes`, `photoIds` (上限 5) | 更新／刪除時自動清除被移除或孤兒的 `photos` 紀錄 |
 | `maintenanceLogs` | `&id, vehicleId, [vehicleId+date], category` | `vehicleId`, `date`, `odometer`, `category`, `title`, `cost`, `shop`, `resetConsumables` (`string[]`), `notes`, `photoIds` (上限 5) | 增／改／刪皆在同交易觸發 `recalculateConsumablesForVehicle` 並清理孤兒照片 |
-| `photos` | `&id, vehicleId, parentId, createdAt` | `vehicleId`, `parentType` (`maintenance`/`cleaning`), `parentId`, `blob`, `mimeType`, `fileName`, `sizeBytes`, `width`, `height` | 與主紀錄分離儲存，由 `usePhotoUrls` 產生並釋放 ObjectURL |
+| `insurancePolicies` | `&id, vehicleId, [vehicleId+endDate], policyType` | `vehicleId`, `policyType`, `insurer`, `policyNumber`, `compulsoryPolicyNumber?`, `driverInjuryPolicyNumber?`, `insuredName?`, `proposerName?`, `namedDrivers?`, `claimCoefficient?`, `replacementValue?`, `startDate`, `endDate`, `totalPremium`, `coverages` (含 `code`), `specialClauses?`, `agentName`, `agentPhone`, `claimsPhone`, `roadsidePhone?`, `roadsideInfo?`, `claims`, `notes`, `photoIds` (上限 5), `pdfIds` (上限 3) | 更新／刪除時自動清除被移除或孤兒的照片與 PDF Blob |
+| `photos` | `&id, vehicleId, parentId, createdAt` | `vehicleId`, `parentType` (`maintenance`/`cleaning`/`insurance`), `parentId`, `blob`, `mimeType`, `fileName`, `sizeBytes`, `width`, `height` | 與主紀錄分離儲存，由 `usePhotoUrls` 產生並釋放 ObjectURL |
 | `appMeta` | `&key` | `key`（`activeVehicleId`、`theme`、`onboardingCompleted`、`schemaVersion`）、`value` | `useGarageData` 查詢 `activeVehicleId` 時需將 `undefined` 轉為 `null` |
 
 ### 未來 Schema 升級指引
@@ -185,14 +198,14 @@ ev-garage/
 - `usePhotoUrls`：針對當前車輛 `photos` 陣列建立 `URL.createObjectURL(blob)` 映射表，並在相依更新或卸載時執行 `URL.revokeObjectURL` 避免記憶體洩漏。
 
 ### 4.5 雙向備份、CSV 匯出與舊版遷移（`src/services/backupService.ts`）
-- **匯出 v3 ZIP（`EV_Garage_Backup_YYYY-MM-DD.zip`）**：
-  - `ev_garage_backup_v3.json`（含 `schemaVersion: 3` 與全部 7 張資料表＋`photoMeta`）
-  - 4 份 UTF-8 BOM（`\uFEFF`）CSV：`maintenance.csv`、`charging.csv`、`cleaning.csv`、`tires.csv`
-  - `images/<photoId>.<ext>`（以分塊 `blobToBase64` 寫入 JSZip，避開跨 realm Blob/ArrayBuffer 問題）
+- **匯出 v4 ZIP（`EV_Garage_Backup_YYYY-MM-DD.zip`）**：
+  - `ev_garage_backup_v4.json`（含 `schemaVersion: 4` 與全部 8 張資料表＋`photoMeta`）
+  - 7 份 UTF-8 BOM（`\uFEFF`）CSV：`maintenance.csv`、`charging.csv`、`cleaning.csv`、`tires.csv`、`insurance.csv`、`claims.csv`、`roadside.csv`
+  - `images/<photoId>.<ext>` 與 `attachments/<pdfId>.pdf`（皆以分塊 `blobToBase64` 寫入 JSZip，避開跨 realm Blob/ArrayBuffer 問題）
 - **匯入還原（`inspectBackupFile` + `applyBackupImport`）**：
-  - 自動識別 `v3-zip`、`v3-json` 與原型 `ev_garage_backup.json`（`v2-legacy-json`，自動轉置為多車輛陣列並將內嵌 Base64 轉回 `Blob`）。
-  - `overwrite`：清空 7 張業務表後完整寫入。
-  - `merge`：重建 `vehicleId`、`consumableId`、`parentId` 與 `photoId` 映射表後寫入，不覆蓋現有車庫。
+  - 自動識別 `v4-zip`、`v4-json`、`v3-zip`、`v3-json` 與原型 `ev_garage_backup.json`（`v2-legacy-json`，自動轉置為多車輛陣列並將內嵌 Base64 轉回 `Blob`）。
+  - `overwrite`：清空 8 張業務表後完整寫入。
+  - `merge`：重建 `vehicleId`、`consumableId`、`parentId` 與 `photoId`／`pdfId` 映射表後寫入，不覆蓋現有車庫。
 
 ---
 
@@ -209,10 +222,12 @@ ev-garage/
 
 ## 6. 測試、PWA 與 CI/CD 部署
 
-- **Vitest 測試（`npm test`，共 4 檔 15 測項）**：
+- **Vitest 測試（`npm test`，共 6 檔 27 測項）**：
   - `src/domain/consumables.test.ts`：雙重倒數狀態門檻與保養回算／基準回退。
   - `src/domain/chargingAnalytics.test.ts`：`82.7 kWh` 真實電耗、充電損耗、`isSegmentReset`、不連續電量排除與驗證。
   - `src/domain/tires.test.ts`：3 種調胎模式座標與胎紋狀態分類。
-  - `src/services/backupService.test.ts`（`// @vitest-environment node`）：ZIP＋UTF-8 BOM CSV＋原生 Blob 照片往返、`merge`/`overwrite`、舊版 v2 JSON 遷移、調胎保養刪除回算。
+  - `src/domain/insurance.test.ts`：45 天到期提醒、強制／任意軌道追蹤、歷史保單防誤報、一鍵續保草稿與年度保費彙總。
+  - `src/domain/insuranceAiImport.test.ts`：AI Prompt 內容、Markdown fence 擷取、民國年轉西元年、千分位保費正規化、產險簡稱與缺漏欄位推算。
+  - `src/services/backupService.test.ts`（`// @vitest-environment node`）：v4 ZIP＋5 份 UTF-8 BOM CSV＋原生 Blob 照片／PDF 往返、`merge`/`overwrite`、舊版 v3/v2 JSON 遷移、調胎保養刪除回算。
 - **PWA（`vite-plugin-pwa`）**：`registerType: 'autoUpdate'`、`skipWaiting: true`、`clientsClaim: true`、`cleanupOutdatedCaches: true`，預快取 `**/*.{js,css,html,ico,png,svg,webmanifest}`。
 - **GitHub Actions（`.github/workflows/deploy.yml`）**：push 至 `main` 或手動觸發時，以 Node 22 執行 `npm ci` → `npm run typecheck` → `npm test` → `VITE_BASE_PATH=/ev-garage/ npm run build`，再以 `actions/upload-pages-artifact@v3` 與 `actions/deploy-pages@v4` 部署至 GitHub Pages。

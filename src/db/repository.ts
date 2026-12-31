@@ -12,11 +12,16 @@ import { getTodayStr, makeId } from '../domain/dateUtils';
 import type {
   ChargePortType,
   ChargingLog,
+  ClaimCaseStatus,
+  ClaimTimelineEntry,
   CleaningCombo,
   CleaningLog,
   Consumable,
+  InsuranceClaimRecord,
+  InsurancePolicy,
   MaintenanceLog,
   PhotoRecord,
+  RoadsideUsageRecord,
   ThemeMode,
   TireDepths,
   TireEventType,
@@ -32,6 +37,8 @@ export interface NewPhotoInput {
   width: number;
   height: number;
 }
+
+export type NewAttachmentInput = NewPhotoInput;
 
 export async function getMeta(key: string, targetDb: EvGarageDB = defaultDb): Promise<string | null> {
   const row = await targetDb.appMeta.get(key);
@@ -61,6 +68,7 @@ export async function seedDemoVehicle(targetDb: EvGarageDB = defaultDb): Promise
       targetDb.chargingLogs,
       targetDb.cleaningLogs,
       targetDb.maintenanceLogs,
+      targetDb.insurancePolicies,
       targetDb.appMeta,
     ],
     async () => {
@@ -70,9 +78,10 @@ export async function seedDemoVehicle(targetDb: EvGarageDB = defaultDb): Promise
       await targetDb.chargingLogs.bulkPut(bundle.chargingLogs);
       await targetDb.cleaningLogs.bulkPut(bundle.cleaningLogs);
       await targetDb.maintenanceLogs.bulkPut(bundle.maintenanceLogs);
+      await targetDb.insurancePolicies.bulkPut(bundle.insurancePolicies);
       await targetDb.appMeta.put({ key: 'activeVehicleId', value: bundle.vehicle.id });
       await targetDb.appMeta.put({ key: 'onboardingCompleted', value: 'true' });
-      await targetDb.appMeta.put({ key: 'schemaVersion', value: '3' });
+      await targetDb.appMeta.put({ key: 'schemaVersion', value: '4' });
     },
   );
   return bundle.vehicle;
@@ -166,6 +175,7 @@ export async function deleteVehicle(
       targetDb.chargingLogs,
       targetDb.cleaningLogs,
       targetDb.maintenanceLogs,
+      targetDb.insurancePolicies,
       targetDb.photos,
       targetDb.appMeta,
     ],
@@ -175,6 +185,7 @@ export async function deleteVehicle(
       await targetDb.chargingLogs.where('vehicleId').equals(vehicleId).delete();
       await targetDb.cleaningLogs.where('vehicleId').equals(vehicleId).delete();
       await targetDb.maintenanceLogs.where('vehicleId').equals(vehicleId).delete();
+      await targetDb.insurancePolicies.where('vehicleId').equals(vehicleId).delete();
       await targetDb.photos.where('vehicleId').equals(vehicleId).delete();
       await targetDb.vehicles.delete(vehicleId);
 
@@ -602,6 +613,338 @@ export async function deleteMaintenanceLog(id: string, targetDb: EvGarageDB = de
 }
 
 // ---------------------------------------------------------------------------
+// Insurance Policies (with multi-photo + PDF Blobs)
+// ---------------------------------------------------------------------------
+export async function saveInsurancePolicy(
+  input: Omit<InsurancePolicy, 'id' | 'createdAt' | 'photoIds' | 'pdfIds'> & {
+    id?: string;
+    createdAt?: string;
+    keptPhotoIds: string[];
+    newPhotos: NewPhotoInput[];
+    keptPdfIds: string[];
+    newPdfs: NewAttachmentInput[];
+  },
+  targetDb: EvGarageDB = defaultDb,
+): Promise<InsurancePolicy> {
+  const id = input.id ?? makeId('ins');
+  const nowIso = new Date().toISOString();
+  let saved!: InsurancePolicy;
+
+  await targetDb.transaction('rw', [targetDb.insurancePolicies, targetDb.photos], async () => {
+    const existing = input.id ? await targetDb.insurancePolicies.get(input.id) : undefined;
+    const removedPhotoIds = (existing?.photoIds ?? []).filter(
+      (pid) => !input.keptPhotoIds.includes(pid),
+    );
+    const removedPdfIds = (existing?.pdfIds ?? []).filter(
+      (pid) => !input.keptPdfIds.includes(pid),
+    );
+    const keptClaimPhotoIds = new Set<string>();
+    for (const c of input.claims) {
+      for (const pid of c.photoIds ?? []) keptClaimPhotoIds.add(pid);
+    }
+    const removedClaimPhotoIds: string[] = [];
+    for (const c of existing?.claims ?? []) {
+      for (const pid of c.photoIds ?? []) {
+        if (!keptClaimPhotoIds.has(pid)) removedClaimPhotoIds.push(pid);
+      }
+    }
+    const allRemoved = [...removedPhotoIds, ...removedPdfIds, ...removedClaimPhotoIds];
+    if (allRemoved.length > 0) {
+      await targetDb.photos.bulkDelete(allRemoved);
+    }
+
+    const newPhotoRecords: PhotoRecord[] = input.newPhotos.map((p) => ({
+      id: makeId('pho'),
+      vehicleId: input.vehicleId,
+      parentType: 'insurance',
+      parentId: id,
+      blob: p.blob,
+      mimeType: p.mimeType,
+      fileName: p.fileName,
+      sizeBytes: p.sizeBytes,
+      width: p.width,
+      height: p.height,
+      createdAt: nowIso,
+    }));
+
+    const newPdfRecords: PhotoRecord[] = input.newPdfs.map((p) => ({
+      id: makeId('pdf'),
+      vehicleId: input.vehicleId,
+      parentType: 'insurance',
+      parentId: id,
+      blob: p.blob,
+      mimeType: p.mimeType || 'application/pdf',
+      fileName: p.fileName,
+      sizeBytes: p.sizeBytes,
+      width: 0,
+      height: 0,
+      createdAt: nowIso,
+    }));
+
+    const toInsert = [...newPhotoRecords, ...newPdfRecords];
+    if (toInsert.length > 0) {
+      await targetDb.photos.bulkPut(toInsert);
+    }
+
+    saved = {
+      id,
+      vehicleId: input.vehicleId,
+      policyType: input.policyType,
+      insurer: input.insurer.trim(),
+      policyNumber: input.policyNumber.trim(),
+      compulsoryPolicyNumber: input.compulsoryPolicyNumber?.trim() || '',
+      driverInjuryPolicyNumber: input.driverInjuryPolicyNumber?.trim() || '',
+      insuredName: input.insuredName?.trim() || '',
+      proposerName: input.proposerName?.trim() || '',
+      namedDrivers: input.namedDrivers?.trim() || '',
+      claimCoefficient: input.claimCoefficient?.trim() || '',
+      replacementValue: input.replacementValue?.trim() || '',
+      startDate: input.startDate,
+      endDate: input.endDate,
+      totalPremium: Math.max(0, Math.round(Number(input.totalPremium) || 0)),
+      coverages: input.coverages,
+      specialClauses: (input.specialClauses ?? []).map((s) => s.trim()).filter(Boolean),
+      agentName: input.agentName.trim(),
+      agentPhone: input.agentPhone.trim(),
+      claimsPhone: input.claimsPhone.trim(),
+      roadsidePhone: input.roadsidePhone?.trim() || '',
+      roadsideInfo: input.roadsideInfo?.trim() || '',
+      roadsideQuotas: input.roadsideQuotas ?? existing?.roadsideQuotas ?? [],
+      claims: input.claims,
+      notes: input.notes.trim(),
+      photoIds: [...input.keptPhotoIds, ...newPhotoRecords.map((p) => p.id)].slice(0, 5),
+      pdfIds: [...input.keptPdfIds, ...newPdfRecords.map((p) => p.id)].slice(0, 3),
+      createdAt: input.createdAt ?? existing?.createdAt ?? nowIso,
+    };
+
+    await targetDb.insurancePolicies.put(saved);
+  });
+
+  return saved;
+}
+
+export async function deleteInsurancePolicy(
+  id: string,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<void> {
+  await targetDb.transaction('rw', [targetDb.insurancePolicies, targetDb.photos], async () => {
+    const existing = await targetDb.insurancePolicies.get(id);
+    if (!existing) return;
+    const claimPhotoIds = (existing.claims ?? []).flatMap((c) => c.photoIds ?? []);
+    const allIds = [...(existing.photoIds ?? []), ...(existing.pdfIds ?? []), ...claimPhotoIds];
+    if (allIds.length > 0) {
+      await targetDb.photos.bulkDelete(allIds);
+    }
+    await targetDb.insurancePolicies.delete(id);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Roadside Quota Usages & Claim Case Tracking
+// ---------------------------------------------------------------------------
+export async function addRoadsideUsage(
+  policyId: string,
+  quotaId: string,
+  usage: Omit<RoadsideUsageRecord, 'id'>,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<RoadsideUsageRecord> {
+  const newUsage: RoadsideUsageRecord = {
+    ...usage,
+    id: makeId('rsu'),
+    reason: usage.reason.trim() || '道路救援',
+    location: usage.location.trim(),
+    notes: usage.notes.trim(),
+  };
+
+  await targetDb.transaction('rw', [targetDb.insurancePolicies], async () => {
+    const policy = await targetDb.insurancePolicies.get(policyId);
+    if (!policy) throw new Error('找不到對應保單');
+    const quotas = (policy.roadsideQuotas ?? []).map((q) =>
+      q.id === quotaId ? { ...q, usages: [newUsage, ...(q.usages ?? [])] } : q,
+    );
+    await targetDb.insurancePolicies.update(policyId, { roadsideQuotas: quotas });
+  });
+
+  return newUsage;
+}
+
+export async function deleteRoadsideUsage(
+  policyId: string,
+  quotaId: string,
+  usageId: string,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<void> {
+  await targetDb.transaction('rw', [targetDb.insurancePolicies], async () => {
+    const policy = await targetDb.insurancePolicies.get(policyId);
+    if (!policy) return;
+    const quotas = (policy.roadsideQuotas ?? []).map((q) =>
+      q.id === quotaId
+        ? { ...q, usages: (q.usages ?? []).filter((u) => u.id !== usageId) }
+        : q,
+    );
+    await targetDb.insurancePolicies.update(policyId, { roadsideQuotas: quotas });
+  });
+}
+
+export async function updateRoadsideUsage(
+  policyId: string,
+  quotaId: string,
+  usageId: string,
+  patch: Omit<RoadsideUsageRecord, 'id'>,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<void> {
+  await targetDb.transaction('rw', [targetDb.insurancePolicies], async () => {
+    const policy = await targetDb.insurancePolicies.get(policyId);
+    if (!policy) throw new Error('找不到對應保單');
+    const quotas = (policy.roadsideQuotas ?? []).map((q) =>
+      q.id === quotaId
+        ? {
+            ...q,
+            usages: (q.usages ?? []).map((u) =>
+              u.id === usageId
+                ? {
+                    ...patch,
+                    id: usageId,
+                    reason: patch.reason.trim() || '道路救援',
+                    location: patch.location.trim(),
+                    notes: patch.notes.trim(),
+                  }
+                : u,
+            ),
+          }
+        : q,
+    );
+    await targetDb.insurancePolicies.update(policyId, { roadsideQuotas: quotas });
+  });
+}
+
+export interface SaveClaimInput {
+  id?: string;
+  date: string;
+  reason: string;
+  claimAmount: number | null;
+  affectsNextYearCoeff: boolean;
+  notes: string;
+  caseNumber?: string;
+  status: ClaimCaseStatus;
+  adjusterName?: string;
+  adjusterPhone?: string;
+  ourLiabilityPct?: number | null;
+  repairShop?: string;
+  selfPaidAmount?: number | null;
+  linkedMaintenanceId?: string | null;
+  timeline: ClaimTimelineEntry[];
+  keptPhotoIds: string[];
+  newPhotos: NewPhotoInput[];
+}
+
+export async function saveInsuranceClaim(
+  policyId: string,
+  input: SaveClaimInput,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<InsuranceClaimRecord> {
+  const nowIso = new Date().toISOString();
+  const claimId = input.id ?? makeId('clm');
+  let savedClaim!: InsuranceClaimRecord;
+
+  await targetDb.transaction('rw', [targetDb.insurancePolicies, targetDb.photos], async () => {
+    const policy = await targetDb.insurancePolicies.get(policyId);
+    if (!policy) throw new Error('找不到對應保單');
+
+    const claims = [...(policy.claims ?? [])];
+    const existingIdx = claims.findIndex((c) => c.id === claimId);
+    const existing = existingIdx >= 0 ? claims[existingIdx] : undefined;
+
+    const removedPhotoIds = (existing?.photoIds ?? []).filter(
+      (pid) => !input.keptPhotoIds.includes(pid),
+    );
+    if (removedPhotoIds.length > 0) {
+      await targetDb.photos.bulkDelete(removedPhotoIds);
+    }
+
+    const newPhotoRecords: PhotoRecord[] = input.newPhotos.map((p) => ({
+      id: makeId('pho'),
+      vehicleId: policy.vehicleId,
+      parentType: 'insurance',
+      parentId: policyId,
+      blob: p.blob,
+      mimeType: p.mimeType,
+      fileName: p.fileName,
+      sizeBytes: p.sizeBytes,
+      width: p.width,
+      height: p.height,
+      createdAt: nowIso,
+    }));
+    if (newPhotoRecords.length > 0) {
+      await targetDb.photos.bulkPut(newPhotoRecords);
+    }
+
+    savedClaim = {
+      id: claimId,
+      date: input.date,
+      reason: input.reason.trim(),
+      claimAmount: input.claimAmount,
+      affectsNextYearCoeff: input.affectsNextYearCoeff,
+      notes: input.notes.trim(),
+      caseNumber: input.caseNumber?.trim() || '',
+      status: input.status,
+      adjusterName: input.adjusterName?.trim() || '',
+      adjusterPhone: input.adjusterPhone?.trim() || '',
+      ourLiabilityPct: input.ourLiabilityPct ?? null,
+      repairShop: input.repairShop?.trim() || '',
+      selfPaidAmount: input.selfPaidAmount ?? null,
+      linkedMaintenanceId: input.linkedMaintenanceId ?? existing?.linkedMaintenanceId ?? null,
+      timeline: input.timeline,
+      photoIds: [...input.keptPhotoIds, ...newPhotoRecords.map((p) => p.id)].slice(0, 5),
+    };
+
+    if (existingIdx >= 0) {
+      claims[existingIdx] = savedClaim;
+    } else {
+      claims.unshift(savedClaim);
+    }
+
+    await targetDb.insurancePolicies.update(policyId, { claims });
+  });
+
+  return savedClaim;
+}
+
+export async function deleteInsuranceClaim(
+  policyId: string,
+  claimId: string,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<void> {
+  await targetDb.transaction('rw', [targetDb.insurancePolicies, targetDb.photos], async () => {
+    const policy = await targetDb.insurancePolicies.get(policyId);
+    if (!policy) return;
+    const target = (policy.claims ?? []).find((c) => c.id === claimId);
+    if (!target) return;
+    if (target.photoIds?.length) {
+      await targetDb.photos.bulkDelete(target.photoIds);
+    }
+    const nextClaims = (policy.claims ?? []).filter((c) => c.id !== claimId);
+    await targetDb.insurancePolicies.update(policyId, { claims: nextClaims });
+  });
+}
+
+export async function linkClaimToMaintenance(
+  policyId: string,
+  claimId: string,
+  maintenanceId: string,
+  targetDb: EvGarageDB = defaultDb,
+): Promise<void> {
+  await targetDb.transaction('rw', [targetDb.insurancePolicies], async () => {
+    const policy = await targetDb.insurancePolicies.get(policyId);
+    if (!policy) return;
+    const claims = (policy.claims ?? []).map((c) =>
+      c.id === claimId ? { ...c, linkedMaintenanceId: maintenanceId } : c,
+    );
+    await targetDb.insurancePolicies.update(policyId, { claims });
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Storage Stats & Clear All
 // ---------------------------------------------------------------------------
 export interface StorageStats {
@@ -611,6 +954,7 @@ export interface StorageStats {
   chargingCount: number;
   cleaningCount: number;
   maintenanceCount: number;
+  insuranceCount: number;
   photosCount: number;
   photoBytes: number;
 }
@@ -623,6 +967,7 @@ export async function getStorageStats(targetDb: EvGarageDB = defaultDb): Promise
     chargingCount,
     cleaningCount,
     maintenanceCount,
+    insuranceCount,
     photos,
   ] = await Promise.all([
     targetDb.vehicles.count(),
@@ -631,6 +976,7 @@ export async function getStorageStats(targetDb: EvGarageDB = defaultDb): Promise
     targetDb.chargingLogs.count(),
     targetDb.cleaningLogs.count(),
     targetDb.maintenanceLogs.count(),
+    targetDb.insurancePolicies.count(),
     targetDb.photos.toArray(),
   ]);
 
@@ -641,6 +987,7 @@ export async function getStorageStats(targetDb: EvGarageDB = defaultDb): Promise
     chargingCount,
     cleaningCount,
     maintenanceCount,
+    insuranceCount,
     photosCount: photos.length,
     photoBytes: photos.reduce((s, p) => s + (p.sizeBytes || p.blob.size || 0), 0),
   };
@@ -656,6 +1003,7 @@ export async function clearAllData(targetDb: EvGarageDB = defaultDb): Promise<vo
       targetDb.chargingLogs,
       targetDb.cleaningLogs,
       targetDb.maintenanceLogs,
+      targetDb.insurancePolicies,
       targetDb.photos,
       targetDb.appMeta,
     ],
@@ -666,6 +1014,7 @@ export async function clearAllData(targetDb: EvGarageDB = defaultDb): Promise<vo
       await targetDb.chargingLogs.clear();
       await targetDb.cleaningLogs.clear();
       await targetDb.maintenanceLogs.clear();
+      await targetDb.insurancePolicies.clear();
       await targetDb.photos.clear();
       await targetDb.appMeta.delete('activeVehicleId');
       await targetDb.appMeta.delete('onboardingCompleted');

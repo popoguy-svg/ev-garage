@@ -24,6 +24,7 @@ import { CHARGE_PORTS } from '../../domain/evPresets';
 import type {
   ChargePortType,
   CleaningLog,
+  InsurancePolicy,
   MaintenanceLog,
   ThemeMode,
   TireRecord,
@@ -47,6 +48,7 @@ interface SettingsTabProps {
   chargingAnalytics: ChargingAnalyticsSummary;
   maintenanceLogs: MaintenanceLog[];
   cleaningLogs: CleaningLog[];
+  insurancePolicies: InsurancePolicy[];
   photoUrls: Record<string, string>;
   themeMode: ThemeMode;
   onSetThemeMode: (mode: ThemeMode) => Promise<void>;
@@ -67,6 +69,7 @@ export function SettingsTab({
   chargingAnalytics,
   maintenanceLogs,
   cleaningLogs,
+  insurancePolicies,
   photoUrls,
   themeMode,
   onSetThemeMode,
@@ -111,7 +114,7 @@ export function SettingsTab({
 
   useEffect(() => {
     getStorageStats().then(setStats).catch(() => {});
-  }, [vehicles.length, maintenanceLogs.length, cleaningLogs.length, chargingAnalytics.count, tireHistory.length]);
+  }, [vehicles.length, maintenanceLogs.length, cleaningLogs.length, insurancePolicies.length, chargingAnalytics.count, tireHistory.length]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -342,7 +345,7 @@ export function SettingsTab({
             </div>
             <h3 className="card-title">下載完整備份 ZIP</h3>
             <p className="text-xs text-muted" style={{ marginTop: 6, lineHeight: 1.6 }}>
-              打包 ev_garage_backup_v3.json、四份 UTF-8 BOM CSV（保養／充電／清潔／胎紋）與 images/ 所有真實照片檔。
+              打包 ev_garage_backup_v4.json、七份 UTF-8 BOM CSV（含 claims.csv、roadside.csv）、images/ 照片與 attachments/ PDF 附件。
             </p>
           </div>
           <button type="button" className="btn btn-primary btn-block" disabled={exporting} onClick={handleExportZip}>
@@ -358,7 +361,7 @@ export function SettingsTab({
             </div>
             <h3 className="card-title">匯入 ZIP / JSON 還原</h3>
             <p className="text-xs text-muted" style={{ marginTop: 6, lineHeight: 1.6 }}>
-              支援 v3 完整 ZIP（含照片）與舊版原型 ev_garage_backup.json，匯入前可預覽並選擇「合併」或「覆蓋」。
+              支援 v4/v3 完整 ZIP（含保險、照片與 PDF）與舊版原型 ev_garage_backup.json，匯入前可預覽並選擇「合併」或「覆蓋」。
             </p>
           </div>
           <div>
@@ -377,7 +380,7 @@ export function SettingsTab({
             </div>
             <h3 className="card-title">數位養車履歷 / PDF</h3>
             <p className="text-xs text-muted" style={{ marginTop: 6, lineHeight: 1.6 }}>
-              開啟站內 A4 預覽視窗，自由勾選耗材、胎紋、充電、保養、清潔與照片縮圖，一鍵列印或另存 PDF。
+              開啟站內 A4 預覽視窗，自由勾選耗材、胎紋、充電、保養、清潔、保險與照片縮圖，一鍵列印或另存 PDF。
             </p>
           </div>
           <button
@@ -403,7 +406,8 @@ export function SettingsTab({
                 <strong>{stats.chargingCount}</strong> 充電 ·{' '}
                 <strong>{stats.maintenanceCount}</strong> 保養 ·{' '}
                 <strong>{stats.cleaningCount}</strong> 清潔 ·{' '}
-                <strong>{stats.photosCount}</strong> 張照片（{formatBytes(stats.photoBytes)}）
+                <strong>{stats.insuranceCount}</strong> 保險 ·{' '}
+                <strong>{stats.photosCount}</strong> 份附件（{formatBytes(stats.photoBytes)}）
               </>
             ) : (
               '計算本機空間中...'
@@ -437,6 +441,7 @@ export function SettingsTab({
         chargingAnalytics={chargingAnalytics}
         maintenanceLogs={maintenanceLogs}
         cleaningLogs={cleaningLogs}
+        insurancePolicies={insurancePolicies}
         photoUrls={photoUrls}
         onClose={() => setPrintOpen(false)}
       />

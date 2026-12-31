@@ -4,8 +4,18 @@ import { Modal } from '../../components/common/Modal';
 import type { ChargingAnalyticsSummary } from '../../domain/chargingAnalytics';
 import type { EvaluatedConsumable } from '../../domain/consumables';
 import { formatDateTimeDisplay, getTodayStr } from '../../domain/dateUtils';
-import { TIRE_EVENT_LABELS } from '../../domain/evPresets';
-import type { CleaningLog, MaintenanceLog, TireRecord, Vehicle } from '../../domain/types';
+import {
+  CLAIM_STATUS_LABELS,
+  INSURANCE_POLICY_TYPE_LABELS,
+  TIRE_EVENT_LABELS,
+} from '../../domain/evPresets';
+import type {
+  CleaningLog,
+  InsurancePolicy,
+  MaintenanceLog,
+  TireRecord,
+  Vehicle,
+} from '../../domain/types';
 
 interface PrintReportModalProps {
   open: boolean;
@@ -15,6 +25,7 @@ interface PrintReportModalProps {
   chargingAnalytics: ChargingAnalyticsSummary;
   maintenanceLogs: MaintenanceLog[];
   cleaningLogs: CleaningLog[];
+  insurancePolicies: InsurancePolicy[];
   photoUrls: Record<string, string>;
   onClose: () => void;
 }
@@ -27,6 +38,7 @@ export function PrintReportModal({
   chargingAnalytics,
   maintenanceLogs,
   cleaningLogs,
+  insurancePolicies,
   photoUrls,
   onClose,
 }: PrintReportModalProps) {
@@ -35,10 +47,12 @@ export function PrintReportModal({
   const [includeCharging, setIncludeCharging] = useState(true);
   const [includeMaintenance, setIncludeMaintenance] = useState(true);
   const [includeCleaning, setIncludeCleaning] = useState(true);
+  const [includeInsurance, setIncludeInsurance] = useState(true);
   const [includePhotos, setIncludePhotos] = useState(false);
 
   const totalMaintCost = maintenanceLogs.reduce((s, r) => s + (Number(r.cost) || 0), 0);
   const totalCleanCost = cleaningLogs.reduce((s, r) => s + (Number(r.cost) || 0), 0);
+  const totalInsCost = insurancePolicies.reduce((s, r) => s + (Number(r.totalPremium) || 0), 0);
   const latestTire = tireHistory[0] ?? null;
 
   const attachedPhotos: Array<{ url: string; caption: string }> = [];
@@ -51,6 +65,16 @@ export function PrintReportModal({
     for (const c of cleaningLogs) {
       for (const pid of c.photoIds || []) {
         if (photoUrls[pid]) attachedPhotos.push({ url: photoUrls[pid], caption: `清潔 · ${c.date}` });
+      }
+    }
+    for (const p of insurancePolicies) {
+      for (const pid of p.photoIds || []) {
+        if (photoUrls[pid]) attachedPhotos.push({ url: photoUrls[pid], caption: `保險 · ${p.insurer} ${p.startDate}` });
+      }
+      for (const c of p.claims || []) {
+        for (const pid of c.photoIds || []) {
+          if (photoUrls[pid]) attachedPhotos.push({ url: photoUrls[pid], caption: `出險 · ${c.date} ${c.reason}` });
+        }
       }
     }
   }
@@ -90,6 +114,10 @@ export function PrintReportModal({
             <label className="checkbox-row">
               <input type="checkbox" checked={includeCleaning} onChange={(e) => setIncludeCleaning(e.target.checked)} />
               <span>清潔美容</span>
+            </label>
+            <label className="checkbox-row">
+              <input type="checkbox" checked={includeInsurance} onChange={(e) => setIncludeInsurance(e.target.checked)} />
+              <span>汽車保險</span>
             </label>
             <label className="checkbox-row">
               <input type="checkbox" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} />
@@ -142,7 +170,7 @@ export function PrintReportModal({
           <div className="report-kpi-box">
             <div style={{ fontSize: 10, color: '#64748b' }}>累計養車總花費</div>
             <div style={{ fontSize: 14, fontWeight: 800 }}>
-              NT$ {(totalMaintCost + Math.round(chargingAnalytics.totalCost) + totalCleanCost).toLocaleString('zh-TW')}
+              NT$ {(totalMaintCost + Math.round(chargingAnalytics.totalCost) + totalCleanCost + totalInsCost).toLocaleString('zh-TW')}
             </div>
           </div>
           <div className="report-kpi-box">
@@ -325,9 +353,123 @@ export function PrintReportModal({
           </div>
         )}
 
+        {includeInsurance && insurancePolicies.length > 0 && (
+          <div className="report-section">
+            <h2>
+              六、汽車保險紀錄（共 {insurancePolicies.length} 張，累計保費 NT$ {totalInsCost.toLocaleString('zh-TW')}）
+            </h2>
+            <table className="report-table">
+              <thead>
+                <tr>
+                  <th>保險期間</th>
+                  <th>類型</th>
+                  <th>產險公司 / 保單號</th>
+                  <th>承保險種與備註</th>
+                  <th style={{ textAlign: 'right' }}>總保費</th>
+                </tr>
+              </thead>
+              <tbody>
+                {insurancePolicies.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.startDate} ～ {p.endDate}</td>
+                    <td>{INSURANCE_POLICY_TYPE_LABELS[p.policyType]}</td>
+                    <td>
+                      <strong>{p.insurer}</strong>
+                      {p.policyNumber && <div style={{ color: '#64748b', fontSize: 10 }}>任意：{p.policyNumber}</div>}
+                      {p.compulsoryPolicyNumber && <div style={{ color: '#64748b', fontSize: 10 }}>強制：{p.compulsoryPolicyNumber}</div>}
+                      {p.driverInjuryPolicyNumber && <div style={{ color: '#64748b', fontSize: 10 }}>駕傷：{p.driverInjuryPolicyNumber}</div>}
+                    </td>
+                    <td>
+                      {(p.coverages || [])
+                        .map((c) => `${c.code ? `[${c.code}] ` : ''}${c.name}`)
+                        .join('、') || '--'}
+                      {(p.namedDrivers || p.claimCoefficient) && (
+                        <div style={{ color: '#475569', fontSize: 10 }}>
+                          {[
+                            p.namedDrivers ? `約定駕駛：${p.namedDrivers}` : '',
+                            p.claimCoefficient ? `係數：${p.claimCoefficient}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      )}
+                      {p.roadsidePhone && (
+                        <div style={{ color: '#0f172a', fontSize: 10 }}>
+                          24H 道路救援：{p.roadsidePhone}
+                        </div>
+                      )}
+                      {(p.roadsideQuotas || []).length > 0 && (
+                        <div style={{ color: '#0369a1', fontSize: 10 }}>
+                          救援額度：
+                          {(p.roadsideQuotas || [])
+                            .map((q) => {
+                              const used = (q.usages || []).length;
+                              return `${q.label} 剩 ${Math.max(0, q.maxCount - used)}/${q.maxCount} 次`;
+                            })
+                            .join('、')}
+                        </div>
+                      )}
+                      {p.claims?.length > 0 && (
+                        <div style={{ color: '#b45309', fontSize: 10 }}>
+                          出險 {p.claims.length} 筆
+                        </div>
+                      )}
+                      {p.notes && <div style={{ color: '#64748b', fontSize: 10 }}>{p.notes}</div>}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>NT$ {p.totalPremium.toLocaleString('zh-TW')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {insurancePolicies.some((p) => (p.claims || []).length > 0) && (
+              <table className="report-table" style={{ marginTop: 10 }}>
+                <thead>
+                  <tr>
+                    <th>出險日期</th>
+                    <th>保單 / 案號</th>
+                    <th>狀態</th>
+                    <th>事由 / 肇責</th>
+                    <th style={{ textAlign: 'right' }}>理賠 / 自付</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {insurancePolicies.flatMap((p) =>
+                    (p.claims || []).map((c) => (
+                      <tr key={c.id}>
+                        <td>{c.date}</td>
+                        <td>
+                          {p.insurer}
+                          {c.caseNumber && <div style={{ color: '#64748b', fontSize: 10 }}>{c.caseNumber}</div>}
+                        </td>
+                        <td>{CLAIM_STATUS_LABELS[c.status ?? 'closed']}</td>
+                        <td>
+                          {c.reason}
+                          {c.ourLiabilityPct !== null && c.ourLiabilityPct !== undefined && (
+                            <div style={{ color: '#475569', fontSize: 10 }}>
+                              我方肇責 {c.ourLiabilityPct}% / 對方 {100 - c.ourLiabilityPct}%
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          NT$ {(c.claimAmount ?? 0).toLocaleString('zh-TW')}
+                          {c.selfPaidAmount ? (
+                            <div style={{ color: '#64748b', fontSize: 10 }}>
+                              自付 NT$ {c.selfPaidAmount.toLocaleString('zh-TW')}
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
         {includePhotos && attachedPhotos.length > 0 && (
           <div className="report-section">
-            <h2>六、附件照片縮圖（共 {attachedPhotos.length} 張）</h2>
+            <h2>七、附件照片縮圖（共 {attachedPhotos.length} 張）</h2>
             <div className="report-photo-grid">
               {attachedPhotos.map((p, i) => (
                 <div key={`${p.url}_${i}`} className="report-photo-item">
